@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz-Editor — Meine Quizze</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .quiz-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .quiz-item {
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      transition: border-color 0.2s;
+    }
+    .quiz-item:hover { border-color: var(--color-primary); }
+
+    .quiz-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .quiz-item-title {
+      font-weight: 700;
+      font-size: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .quiz-item-meta {
+      font-size: 0.8rem;
+      color: var(--color-text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .quiz-item-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 0.3rem 0.75rem;
+      font-size: 0.82rem;
+      border-radius: var(--radius);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--color-text-muted);
+      border: 2px dashed var(--color-border);
+      border-radius: var(--radius-lg);
+    }
+
+    .empty-state .empty-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+    .empty-state p { font-size: 0.95rem; margin-bottom: 1.25rem; }
+
+    .import-zone {
+      border: 2px dashed var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .import-zone:hover,
+    .import-zone.dragover { border-color: var(--color-primary); background: rgba(59,130,246,0.06); }
+    .import-zone input[type="file"] { display: none; }
+
+    .import-label { font-size: 0.88rem; color: var(--color-text-muted); }
+    .import-label strong { color: var(--color-text); }
+
+    /* Anleitung-Popup */
+    #help-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,0.75);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem;
+    }
+    #help-overlay.hidden { display: none; }
+
+    .help-dialog {
+      background: var(--bg-surface);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-xl);
+      padding: 2rem 1.75rem;
+      max-width: 520px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .help-dialog h2 { font-size: 1.25rem; }
+
+    .help-steps { display: flex; flex-direction: column; gap: 1rem; }
+
+    .help-step {
+      display: flex;
+      gap: 0.85rem;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    .step-text { font-size: 0.92rem; line-height: 1.55; color: var(--text-secondary); }
+    .step-text strong { color: var(--text-primary); display: block; margin-bottom: 0.2rem; }
+
+    #import-status {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+      min-height: 1.2rem;
+    }
+    .status-ok  { color: var(--color-success); }
+    .status-err { color: var(--color-danger); }
+
+    #preview-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: #020617;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(0.5rem, 1vw, 1rem);
+      gap: 0.5rem;
+      overflow: hidden;
+    }
+    #preview-overlay.hidden { display: none; }
+    .preview-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .preview-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: min(100%, 420px);
+    }
+    .preview-tab-row {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .preview-tab-btn {
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      border: 2px solid var(--color-border);
+      background: transparent;
+      color: var(--color-text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preview-tab-btn.active {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #fff;
+    }
+    .preview-nav-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .preview-nav-btn {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      border: 1px solid var(--color-border);
+      background: transparent;
+      color: var(--color-text);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+    .preview-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .preview-nav-btn:not(:disabled):hover {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+    #preview-nav-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+    }
+    .preview-pane {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      overflow: hidden;
+    }
+    .preview-pane.hidden { display: none !important; }
+    .preview-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    #preview-question-num {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+    }
+    .preview-timer-wrap {
+      height: 8px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .preview-timer-bar {
+      height: 100%;
+      width: 62%;
+      background: var(--color-primary);
+      border-radius: 99px;
+    }
+    #preview-content-area {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      flex: 1;
+      min-height: 0;
+    }
+    #preview-pane-beamer:not(.layout-side) .preview-right-col { display: contents; }
+    #preview-pane-beamer:not(.layout-side) .preview-question-card { order: 1; }
+    #preview-pane-beamer:not(.layout-side) #preview-image-wrap { order: 2; }
+    #preview-pane-beamer:not(.layout-side) #preview-answer-grid { order: 3; }
+    .preview-image-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+    .preview-image-wrap img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 38vh;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .preview-image-wrap.crop-mode {
+      position: relative;
+      width: min(100%, 820px);
+      height: 38vh;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+    }
+    .preview-image-wrap.crop-mode img {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+    }
+    .preview-image-wrap.hotspot-mode {
+      position: relative;
+      width: min(100%, 320px);
+      aspect-ratio: 3 / 4;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+    }
+    .preview-image-wrap.hotspot-mode img {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      object-fit: cover;
+      border-radius: 0;
+    }
+    .preview-question-card {
+      background: rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 0.9rem 1.1rem;
+    }
+    #preview-question-text {
+      font-size: clamp(1.3rem, 3vw, 2.6rem);
+      font-weight: 700;
+      line-height: 1.4;
+      margin: 0;
+    }
+    #preview-answer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(0.5rem, 0.9vw, 0.9rem);
+      min-height: 0;
+    }
+    #preview-answer-grid .preview-answer-btn {
+      border: none;
+      border-radius: 14px;
+      font-size: clamp(1rem, 2vw, 1.6rem);
+      font-weight: 700;
+      color: #fff;
+      padding: 0.8rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: clamp(58px, 9vh, 130px);
+      line-height: 1.3;
+      cursor: default;
+    }
+    #preview-answer-grid .preview-answer-btn strong {
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+    #preview-pane-beamer.layout-side #preview-content-area {
+      display: grid;
+      grid-template-columns: 52% 1fr;
+      grid-template-rows: 1fr;
+      grid-template-areas: "image right";
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    #preview-pane-beamer.layout-side #preview-image-wrap {
+      grid-area: image;
+      order: unset;
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      display: block;
+    }
+    #preview-pane-beamer.layout-side #preview-image-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+    }
+    #preview-pane-beamer.layout-side #preview-image-wrap.crop-mode img { object-fit: cover; }
+    #preview-pane-beamer.layout-side #preview-image-wrap.hotspot-mode img { object-fit: cover; }
+    #preview-pane-beamer.layout-side .preview-right-col {
+      grid-area: right;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #preview-pane-beamer.layout-side .preview-question-card {
+      order: unset;
+      flex: 0 0 auto;
+    }
+    #preview-pane-beamer.layout-side #preview-answer-grid {
+      order: unset;
+      flex: 1;
+      min-height: 0;
+    }
+    #preview-pane-beamer.layout-side #preview-answer-grid .preview-answer-btn {
+      height: 100%;
+      min-height: unset;
+    }
+    #preview-pane-student {
+      align-items: center;
+      justify-content: center;
+    }
+    .phone-frame {
+      width: min(300px, 45vw);
+      height: min(600px, 88vh);
+      background: #0f172a;
+      border: 3px solid rgba(255,255,255,0.18);
+      border-radius: 2.5rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.05), 0 20px 60px rgba(0,0,0,0.7);
+    }
+    .phone-score-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0.9rem;
+      background: rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .phone-score-pts { color: var(--color-warning); }
+    .phone-score-qnum { color: var(--color-text-muted); }
+    .phone-timer {
+      flex-shrink: 0;
+      height: 5px;
+      background: rgba(255,255,255,0.08);
+    }
+    .phone-timer-bar {
+      height: 100%;
+      width: 65%;
+      background: var(--color-primary);
+    }
+    .phone-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.55rem;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .phone-answer-btn {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      font-size: clamp(0.72rem, 1.6vw, 0.85rem);
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      padding: 0 0.65rem;
+      gap: 0.4rem;
+      min-height: 0;
+      transition: opacity 0.2s, box-shadow 0.2s;
+      text-align: left;
+      line-height: 1.3;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .phone-answer-btn .ans-lbl {
+      flex-shrink: 0;
+      font-weight: 800;
+      opacity: 0.85;
+    }
+    .phone-answer-btn[data-idx="0"] { background: #dc2626; }
+    .phone-answer-btn[data-idx="1"] { background: #1d4ed8; }
+    .phone-answer-btn[data-idx="2"] { background: #16a34a; }
+    .phone-answer-btn[data-idx="3"] { background: #d97706; }
+    .phone-answer-btn.is-correct { box-shadow: 0 0 0 3px #22c55e; }
+    .phone-answer-btn.is-wrong { opacity: 0.3; }
+    .phone-answer-btn.is-dim { opacity: 0.3; }
+    .phone-answer-btn:disabled { cursor: default; }
+    .phone-reveal {
+      flex-shrink: 0;
+      text-align: center;
+      padding: 0.45rem;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .phone-reveal.correct { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .phone-reveal.wrong { background: rgba(239,68,68,0.15); color: #f87171; }
+    .phone-hotspot-frame {
+      aspect-ratio: 3 / 4;
+      width: 100%;
+      flex-shrink: 0;
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.04);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .phone-hotspot-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .phone-pin {
+      position: absolute;
+      font-size: 1.5rem;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+    }
+    .phone-hotspot-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .phone-confirm {
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px;
+      padding: 0.55rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .phone-confirm p {
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin: 0;
+      text-align: center;
+    }
+    .phone-confirm-btns { display: flex; gap: 0.4rem; }
+    .phone-confirm-btns button {
+      flex: 1;
+      padding: 0.45rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .phone-btn-yes { background: var(--color-success); color: #fff; }
+    .phone-btn-no { background: rgba(255,255,255,0.12); color: var(--color-text); }
+  </style>
+</head>
+<body>
+  <div class="container flex-col gap" style="padding-top: 2rem;">
+
+    <div class="page-header">
+      <div>
+        <h1>Quiz-Editor</h1>
+        <p class="text-muted" style="margin-top:0.25rem; font-size:0.9rem;">
+          Quizze für den Unterricht erstellen und exportieren
+        </p>
+      </div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button class="btn btn-ghost" onclick="document.getElementById('help-overlay').classList.remove('hidden')">
+          ❓ Anleitung
+        </button>
+        <a href="editor.html" class="btn btn-success btn-lg">
+          + Neues Quiz erstellen
+        </a>
+      </div>
+    </div>
+
+    <!-- Import-Zone -->
+    <div class="import-zone" id="import-zone"
+         ondragenter="importZoneDragEnter(event)"
+         ondragleave="importZoneDragLeave(event)"
+         ondragover="event.preventDefault()"
+         ondrop="importZoneDrop(event)"
+         onclick="document.getElementById('import-file').click()">
+      <input type="file" id="import-file" accept=".json,.quiz.json" onchange="importFromFile(event)" />
+      <div class="import-label">
+        <strong>📥 Quiz importieren</strong><br>
+        .quiz.json hierher ziehen oder klicken
+      </div>
+      <div id="import-status"></div>
+    </div>
+
+    <!-- Quiz-Liste -->
+    <div>
+      <h2 style="font-size:1rem; font-weight:700; color:var(--color-text-muted); margin-bottom:0.75rem;"
+          id="list-heading">Meine Quizze</h2>
+      <div id="quiz-list" class="quiz-list">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">📋</div>
+          <p>Noch keine Quizze gespeichert.</p>
+          <a href="editor.html" class="btn btn-primary">Erstes Quiz erstellen</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Anleitung-Popup -->
+  <div id="help-overlay" class="hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+    <div class="help-dialog">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+        <h2>📖 Anleitung — Quiz erstellen & auf die Tafel bringen</h2>
+        <button onclick="document.getElementById('help-overlay').classList.add('hidden')"
+                style="background:transparent; border:none; color:var(--text-muted); font-size:1.4rem; cursor:pointer; flex-shrink:0;">✕</button>
+      </div>
+
+      <div class="help-steps">
+
+        <div class="help-step">
+          <div class="step-num">1</div>
+          <div class="step-text">
+            <strong>Quiz erstellen</strong>
+            Klicke auf <em>„+ Neues Quiz erstellen"</em>. Gib einen Titel ein und füge
+            beliebig viele Fragen hinzu (1 aus 4, Wahr/Falsch, Bildklick).
+            Bilder können per Drag &amp; Drop oder Strg+V eingefügt werden.
+            Am Ende auf <em>„💾 Speichern"</em> klicken.
+          </div>
+        </div>
+
+        <div class="help-step">
+          <div class="step-num">2</div>
+          <div class="step-text">
+            <strong>Quiz exportieren</strong>
+            Zurück auf dieser Seite erscheint das Quiz in der Liste.
+            Klicke auf <em>„📦 Exportieren"</em> — es wird eine Datei
+            <strong>.quiz.json</strong> heruntergeladen.
+            Diese Datei enthält alle Fragen und Bilder in einer einzigen Datei.
+          </div>
+        </div>
+
+        <div class="help-step">
+          <div class="step-num">3</div>
+          <div class="step-text">
+            <strong>Datei zur Schule schicken</strong>
+            Schicke die <strong>.quiz.json</strong>-Datei per E-Mail, Schulcloud
+            oder USB-Stick auf den Rechner, der später an der Tafel steht.
+          </div>
+        </div>
+
+        <div class="help-step">
+          <div class="step-num">4</div>
+          <div class="step-text">
+            <strong>Quiz auf der Tafel importieren</strong>
+            Öffne die Quiz-App auf dem Tafel-Rechner (Lehrkraft-Startseite).
+            Klicke auf <em>„Quiz importieren"</em> und wähle die
+            <strong>.quiz.json</strong>-Datei aus — das Quiz erscheint sofort
+            in der Liste und kann gestartet werden.
+          </div>
+        </div>
+
+        <div class="help-step">
+          <div class="step-num">5</div>
+          <div class="step-text">
+            <strong>Quiz bearbeiten</strong>
+            Klicke auf <em>„✏ Bearbeiten"</em> um ein vorhandenes Quiz anzupassen.
+            Nach dem Speichern einfach neu exportieren und erneut auf die Tafel
+            importieren.
+          </div>
+        </div>
+
+      </div>
+
+      <div style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.2); border-radius:var(--radius-md); padding:0.85rem 1rem; font-size:0.85rem; color:var(--text-secondary); line-height:1.55;">
+        💡 <strong style="color:var(--text-primary);">Hinweis zum Speichern:</strong>
+        Deine Quizze werden im Browser-Speicher dieses Geräts gesichert (kein Account nötig).
+        Beim Löschen der Browser-Daten gehen sie verloren —
+        deshalb nach dem Erstellen immer als <strong>.quiz.json exportieren</strong>!
+      </div>
+
+      <button onclick="document.getElementById('help-overlay').classList.add('hidden')"
+              class="btn btn-primary">
+        Verstanden ✓
+      </button>
+    </div>
+  </div>
+
+  <div id="preview-overlay" class="hidden" onclick="if (event.target === this) closeQuizPreview()">
+    <div class="preview-topbar">
+      <div class="preview-tab-row">
+        <button class="preview-tab-btn active" id="preview-tab-beamer" onclick="switchQuizPreviewTab('beamer')">📺 Tafel</button>
+        <button class="preview-tab-btn" id="preview-tab-student" onclick="switchQuizPreviewTab('student')">📱 Schüler-Handy</button>
+      </div>
+      <div class="preview-title" id="preview-quiz-title"></div>
+      <div class="preview-nav-row">
+        <button class="preview-nav-btn" id="preview-prev-btn" onclick="navigateQuizPreview(-1)">←</button>
+        <span id="preview-nav-label">Frage 1 / 1</span>
+        <button class="preview-nav-btn" id="preview-next-btn" onclick="navigateQuizPreview(1)">→</button>
+      </div>
+      <button onclick="closeQuizPreview()" class="btn btn-ghost" style="padding:0.3rem 0.75rem; flex-shrink:0;">✕ Schließen</button>
+    </div>
+
+    <section id="preview-pane-beamer" class="preview-pane">
+      <div class="preview-meta-row">
+        <span id="preview-question-num"></span>
+        <span class="badge badge-primary">Tafel-Ansicht</span>
+      </div>
+      <div class="preview-timer-wrap"><div class="preview-timer-bar"></div></div>
+      <div id="preview-content-area">
+        <div id="preview-image-wrap" class="preview-image-wrap hidden"></div>
+        <div class="preview-right-col">
+          <div class="preview-question-card"><h2 id="preview-question-text"></h2></div>
+          <div id="preview-answer-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="preview-pane-student" class="preview-pane hidden">
+      <div class="phone-frame">
+        <div class="phone-score-bar">
+          <span class="phone-score-qnum" id="phone-qnum">Frage 1 / 1</span>
+          <span class="phone-score-pts">0 Pkt</span>
+        </div>
+        <div class="phone-timer"><div class="phone-timer-bar"></div></div>
+        <div class="phone-content" id="phone-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="storage-local.js"></script>
+  <script>
+    let previewQuiz = null;
+    let previewQIndex = 0;
+    let previewTab = 'beamer';
+    let previewStudentAnswered = null;
+    let previewHotspotTapPos = null;
+    let previewHotspotConfirmed = false;
+    const PREVIEW_HOTSPOT_AR = 4 / 3;
+
+    function normalizePreviewImageSettings(input) {
+      const raw = input || {};
+      const focusX = Number.isFinite(Number(raw.focusX)) ? Number(raw.focusX) : 50;
+      const focusY = Number.isFinite(Number(raw.focusY)) ? Number(raw.focusY) : 50;
+      const zoom = Number.isFinite(Number(raw.zoom)) ? Number(raw.zoom) : 1;
+      return {
+        mode: raw.mode === 'crop' ? 'crop' : 'fit',
+        focusX: Math.min(100, Math.max(0, focusX)),
+        focusY: Math.min(100, Math.max(0, focusY)),
+        zoom: Math.min(2.5, Math.max(1, zoom)),
+      };
+    }
+
+    function resetQuizPreviewInteraction() {
+      previewStudentAnswered = null;
+      previewHotspotTapPos = null;
+      previewHotspotConfirmed = false;
+    }
+
+    function updateQuizPreviewTabs() {
+      document.getElementById('preview-tab-beamer').classList.toggle('active', previewTab === 'beamer');
+      document.getElementById('preview-tab-student').classList.toggle('active', previewTab === 'student');
+      document.getElementById('preview-pane-beamer').classList.toggle('hidden', previewTab !== 'beamer');
+      document.getElementById('preview-pane-student').classList.toggle('hidden', previewTab !== 'student');
+    }
+
+    async function openQuizPreviewById(id) {
+      const quiz = await loadQuizLocal(id);
+      if (!quiz) {
+        alert('Quiz nicht gefunden.');
+        return;
+      }
+      if (!Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+        alert('Dieses Quiz enthält noch keine Fragen.');
+        return;
+      }
+      previewQuiz = quiz;
+      previewQIndex = 0;
+      previewTab = 'beamer';
+      resetQuizPreviewInteraction();
+      document.getElementById('preview-quiz-title').textContent = quiz.title || 'Quiz-Vorschau';
+      updateQuizPreviewTabs();
+      renderQuizPreview();
+      document.getElementById('preview-overlay').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeQuizPreview() {
+      document.getElementById('preview-overlay').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function switchQuizPreviewTab(tab) {
+      previewTab = tab === 'student' ? 'student' : 'beamer';
+      resetQuizPreviewInteraction();
+      updateQuizPreviewTabs();
+      renderQuizPreview();
+    }
+
+    function navigateQuizPreview(dir) {
+      const total = previewQuiz?.questions?.length || 0;
+      const nextIndex = previewQIndex + dir;
+      if (nextIndex < 0 || nextIndex >= total) return;
+      previewQIndex = nextIndex;
+      resetQuizPreviewInteraction();
+      renderQuizPreview();
+    }
+
+    function renderQuizPreview() {
+      const total = previewQuiz?.questions?.length || 0;
+      const q = previewQuiz?.questions?.[previewQIndex];
+      if (!q || total === 0) return;
+
+      const text = String(q.text || '').trim();
+      const answers = Array.isArray(q.answers) ? q.answers : [];
+      const imageSettings = normalizePreviewImageSettings(q.imageSettings);
+
+      document.getElementById('preview-nav-label').textContent = `Frage ${previewQIndex + 1} / ${total}`;
+      document.getElementById('preview-prev-btn').disabled = previewQIndex === 0;
+      document.getElementById('preview-next-btn').disabled = previewQIndex === total - 1;
+      document.getElementById('phone-qnum').textContent = `Frage ${previewQIndex + 1} / ${total}`;
+
+      if (previewTab === 'beamer') renderQuizPreviewBeamer(q, text, answers, imageSettings);
+      else renderQuizPreviewStudent(q, answers);
+    }
+
+    function renderQuizPreviewBeamer(q, text, answers, imageSettings) {
+      const isCrop = imageSettings.mode === 'crop';
+      const isHotspot = q.type === 'hotspot';
+      document.getElementById('preview-question-num').textContent =
+        `Frage ${previewQIndex + 1} von ${previewQuiz.questions.length}`;
+      document.getElementById('preview-question-text').textContent = text || '(kein Fragetext)';
+
+      const colors = ['#dc2626', '#1d4ed8', '#16a34a', '#d97706'];
+      const labels = ['A', 'B', 'C', 'D'];
+      document.getElementById('preview-answer-grid').innerHTML = answers.map((a, i) => `
+        <div class="preview-answer-btn" style="background:${colors[i % colors.length]}">
+          <strong>${labels[i] ?? ''}.</strong>
+          <span>${escHtml(a.text || '-')}</span>
+        </div>`).join('');
+
+      const imgWrap = document.getElementById('preview-image-wrap');
+      if (q.image) {
+        imgWrap.className = `preview-image-wrap${isCrop ? ' crop-mode' : ''}${isHotspot ? ' hotspot-mode' : ''}`;
+        const imgStyleParts = [];
+        if (isCrop) {
+          imgStyleParts.push(
+            `object-position:${imageSettings.focusX}% ${imageSettings.focusY}%`,
+            `transform:scale(${imageSettings.zoom})`,
+            `transform-origin:${imageSettings.focusX}% ${imageSettings.focusY}%`
+          );
+        }
+        if (isHotspot) {
+          const pan = q.hotspotPan || { x: 50, y: 50 };
+          imgStyleParts.push(`object-position:${pan.x}% ${pan.y}%`);
+        }
+        imgWrap.innerHTML = `<img src="${q.image}" alt="Fragenbild" style="${imgStyleParts.join('; ')}" id="preview-img" />`;
+      } else {
+        imgWrap.className = 'preview-image-wrap hidden';
+        imgWrap.innerHTML = '';
+      }
+
+      const pane = document.getElementById('preview-pane-beamer');
+      const layout = q.imageLayout || 'auto';
+      pane.classList.remove('layout-side');
+      if (q.image && !isHotspot) {
+        if (layout === 'side') {
+          pane.classList.add('layout-side');
+        } else if (layout !== 'stack') {
+          const img = document.getElementById('preview-img');
+          const applyAuto = () => {
+            if (img.naturalWidth > 0 && img.naturalHeight > 0 && (img.naturalWidth / img.naturalHeight) >= 0.75) {
+              pane.classList.add('layout-side');
+            }
+          };
+          if (img?.complete && img.naturalWidth > 0) applyAuto();
+          else img?.addEventListener('load', applyAuto, { once: true });
+        }
+      }
+    }
+
+    function renderQuizPreviewStudent(q, answers) {
+      const content = document.getElementById('phone-content');
+      if (q.type === 'hotspot') {
+        renderQuizPreviewHotspot(q, content);
+        return;
+      }
+
+      const labels = ['A', 'B', 'C', 'D'];
+      let revealHtml = '';
+      if (previewStudentAnswered !== null) {
+        const correct = answers[previewStudentAnswered]?.correct;
+        revealHtml = `<div class="phone-reveal ${correct ? 'correct' : 'wrong'}">${correct ? '✅ Richtig!' : '❌ Falsch'}</div>`;
+      }
+
+      content.innerHTML = revealHtml + answers.map((a, i) => {
+        let cls = 'phone-answer-btn';
+        if (previewStudentAnswered !== null) {
+          if (i === previewStudentAnswered) cls += a.correct ? ' is-correct' : ' is-wrong';
+          else if (a.correct) cls += ' is-correct';
+          else cls += ' is-dim';
+        }
+        return `<button class="${cls}" data-idx="${i}" ${previewStudentAnswered !== null ? 'disabled' : ''}
+                  onclick="quizPreviewStudentSelectAnswer(${i})">
+                  <span class="ans-lbl">${labels[i]}.</span>
+                  <span>${escHtml(a.text || '-')}</span>
+                </button>`;
+      }).join('');
+    }
+
+    function renderQuizPreviewHotspot(q, content) {
+      if (!q.image) {
+        content.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--color-text-muted);font-size:0.85rem;text-align:center;padding:1rem;">📍 Bitte zuerst ein Bild zur Hotspot-Frage hinzufügen.</div>';
+        return;
+      }
+
+      const pan = q.hotspotPan || { x: 50, y: 50 };
+      const pinHtml = previewHotspotTapPos
+        ? `<div class="phone-pin" style="left:${previewHotspotTapPos.x}%;top:${previewHotspotTapPos.y}%">📍</div>`
+        : '';
+      const svgHtml = (previewHotspotConfirmed && q.correctArea)
+        ? `<svg class="phone-hotspot-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+             <ellipse cx="${q.correctArea.cx}" cy="${q.correctArea.cy}" rx="${q.correctArea.rx}" ry="${q.correctArea.ry}"
+               fill="rgba(34,197,94,0.25)" stroke="#22c55e" stroke-width="0.9"
+               transform="rotate(${q.correctArea.rotation || 0},${q.correctArea.cx},${q.correctArea.cy})" />
+           </svg>`
+        : '';
+
+      let revealHtml = '';
+      if (previewHotspotConfirmed && previewHotspotTapPos && q.correctArea) {
+        const hit = isPreviewHotspotCorrect(previewHotspotTapPos, q.correctArea);
+        revealHtml = `<div class="phone-reveal ${hit ? 'correct' : 'wrong'}">${hit ? '✅ Treffer!' : '❌ Daneben'}</div>`;
+      }
+
+      const confirmHtml = (previewHotspotTapPos && !previewHotspotConfirmed)
+        ? `<div class="phone-confirm">
+             <p>Bist du sicher?</p>
+             <div class="phone-confirm-btns">
+               <button class="phone-btn-yes" onclick="quizPreviewHotspotConfirm()">Ja! ✓</button>
+               <button class="phone-btn-no" onclick="quizPreviewHotspotReset()">Nochmal ↺</button>
+             </div>
+           </div>`
+        : '';
+
+      content.innerHTML = `
+        ${revealHtml}
+        <div class="phone-hotspot-frame" id="phone-hotspot-frame"
+             ${!previewHotspotConfirmed ? 'onclick="quizPreviewHotspotFrameClick(event, this)"' : ''}>
+          <img src="${q.image}" alt="" style="object-position:${pan.x}% ${pan.y}%" draggable="false" />
+          ${pinHtml}${svgHtml}
+        </div>
+        ${confirmHtml}`;
+    }
+
+    function isPreviewHotspotCorrect(tap, correctArea) {
+      const { cx, cy, rx, ry, rotation } = correctArea || {};
+      if (!rx || !ry) return false;
+      const rad = -(rotation || 0) * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const dx = tap.x - cx;
+      const dy = (tap.y - cy) * PREVIEW_HOTSPOT_AR;
+      const rotX = dx * cos - dy * sin;
+      const rotY = dx * sin + dy * cos;
+      return (rotX / rx) ** 2 + (rotY / (ry * PREVIEW_HOTSPOT_AR)) ** 2 <= 1;
+    }
+
+    function quizPreviewStudentSelectAnswer(idx) {
+      if (previewStudentAnswered !== null) return;
+      previewStudentAnswered = idx;
+      renderQuizPreview();
+    }
+
+    function quizPreviewHotspotFrameClick(event, frame) {
+      if (previewHotspotConfirmed) return;
+      const rect = frame.getBoundingClientRect();
+      previewHotspotTapPos = {
+        x: ((event.clientX - rect.left) / rect.width) * 100,
+        y: ((event.clientY - rect.top) / rect.height) * 100,
+      };
+      renderQuizPreview();
+    }
+
+    function quizPreviewHotspotConfirm() {
+      previewHotspotConfirmed = true;
+      renderQuizPreview();
+    }
+
+    function quizPreviewHotspotReset() {
+      previewHotspotTapPos = null;
+      previewHotspotConfirmed = false;
+      renderQuizPreview();
+    }
+
+    window.openQuizPreviewById = openQuizPreviewById;
+    window.closeQuizPreview = closeQuizPreview;
+    window.switchQuizPreviewTab = switchQuizPreviewTab;
+    window.navigateQuizPreview = navigateQuizPreview;
+    window.quizPreviewStudentSelectAnswer = quizPreviewStudentSelectAnswer;
+    window.quizPreviewHotspotFrameClick = quizPreviewHotspotFrameClick;
+    window.quizPreviewHotspotConfirm = quizPreviewHotspotConfirm;
+    window.quizPreviewHotspotReset = quizPreviewHotspotReset;
+
+    async function loadList() {
+      const list    = await listQuizzesLocal();
+      const ul      = document.getElementById('quiz-list');
+      const empty   = document.getElementById('empty-state');
+      const heading = document.getElementById('list-heading');
+
+      heading.textContent = `Meine Quizze (${list.length})`;
+
+      if (list.length === 0) {
+        ul.innerHTML = '';
+        ul.appendChild(empty);
+        empty.style.display = '';
+        return;
+      }
+
+      empty.style.display = 'none';
+      ul.innerHTML = list.map(q => {
+        const date = q.savedAt ? new Date(q.savedAt).toLocaleDateString('de-DE') : '';
+        return `
+          <div class="quiz-item">
+            <div class="quiz-item-info">
+              <div class="quiz-item-title">${escHtml(q.title)}</div>
+              <div class="quiz-item-meta">
+                ${q.questionCount} Frage${q.questionCount !== 1 ? 'n' : ''}
+                ${q.description ? ' · ' + escHtml(q.description) : ''}
+                ${date ? ' · ' + date : ''}
+              </div>
+            </div>
+            <div class="quiz-item-actions">
+              <button class="btn btn-ghost btn-sm" onclick="openQuizPreviewById('${escHtml(q.id)}')">👁 Vorschau</button>
+              <button class="btn btn-ghost btn-sm" onclick="exportQuiz('${escHtml(q.id)}')">📦 Exportieren</button>
+              <a href="editor.html?id=${encodeURIComponent(q.id)}" class="btn btn-primary btn-sm">✏ Bearbeiten</a>
+              <button class="btn btn-danger btn-sm" onclick="confirmDelete('${escHtml(q.id)}', '${escHtml(q.title)}')">🗑</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function exportQuiz(id) {
+      const quiz = await loadQuizLocal(id);
+      if (!quiz) { alert('Quiz nicht gefunden.'); return; }
+      const json   = JSON.stringify({ __format: 'quiz-export-v1', ...quiz }, null, 2);
+      const blob   = new Blob([json], { type: 'application/json' });
+      const url    = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href     = url;
+      anchor.download = `${quiz.title || 'quiz'}.quiz.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function confirmDelete(id, title) {
+      if (!confirm(`Quiz „${title}" wirklich löschen?`)) return;
+      await deleteQuizLocal(id);
+      loadList();
+    }
+
+    // Import -------------------------------------------------------
+    function importZoneDragEnter(e) {
+      e.preventDefault();
+      document.getElementById('import-zone').classList.add('dragover');
+    }
+    function importZoneDragLeave(e) {
+      if (!document.getElementById('import-zone').contains(e.relatedTarget)) {
+        document.getElementById('import-zone').classList.remove('dragover');
+      }
+    }
+    function importZoneDrop(e) {
+      e.preventDefault();
+      document.getElementById('import-zone').classList.remove('dragover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleImportFile(file);
+    }
+    function importFromFile(event) {
+      const file = event.target.files?.[0];
+      if (file) handleImportFile(file);
+      event.target.value = '';
+    }
+
+    async function handleImportFile(file) {
+      const status = document.getElementById('import-status');
+      status.textContent = '⏳ Wird importiert…';
+      status.className   = '';
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data.id || !data.title) throw new Error('Ungültiges Quiz-Format.');
+
+        const existing = await loadQuizLocal(data.id);
+        if (existing) {
+          const choice = confirm(`Ein Quiz mit dem Namen „${data.title}" existiert bereits.\nÜberschreiben?`);
+          if (!choice) {
+            data.id      = data.id + '-' + Date.now();
+            data.title   = data.title + ' (Kopie)';
+          }
+        }
+
+        data.savedAt = new Date().toISOString();
+        await saveQuizLocal(data);
+        status.textContent = `✅ „${data.title}" importiert!`;
+        status.className   = 'status-ok';
+        loadList();
+      } catch (e) {
+        status.textContent = `❌ Fehler: ${e.message}`;
+        status.className   = 'status-err';
+      }
+      setTimeout(() => { status.textContent = ''; status.className = ''; }, 5000);
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !document.getElementById('preview-overlay').classList.contains('hidden')) {
+        closeQuizPreview();
+      }
+    });
+
+    loadList();
+  </script>
+</body>
+</html>
